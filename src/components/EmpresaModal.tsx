@@ -162,7 +162,7 @@ const EmpresaModal: React.FC<EmpresaModalProps> = ({ isOpen, onClose, empresa, o
       resetForm();
     } catch (error: any) {
       console.error('Erro ao salvar empresa:', error);
-      setError(error.response?.data?.message || 'Erro ao salvar empresa. Tente novamente.');
+      setError(error.response?.data?.message || error.message || 'Erro ao salvar empresa. Tente novamente.');
     } finally {
       setLoading(false);
     }

@@ -275,7 +275,7 @@ const Assinaturas = () => {
       toast.success('Assinatura atualizada com sucesso');
     } catch (error) {
       console.error('Erro ao atualizar assinatura:', error);
-      toast.error('Erro ao atualizar assinatura');
+      toast.error(error instanceof Error && error.message ? error.message : 'Erro ao atualizar assinatura');
     } finally {
       setUpdating(false);
     }
@@ -302,7 +302,7 @@ const Assinaturas = () => {
       toast.success('Assinatura criada com sucesso');
     } catch (error) {
       console.error('Erro ao criar assinatura:', error);
-      toast.error('Erro ao criar assinatura');
+      toast.error(error instanceof Error && error.message ? error.message : 'Erro ao criar assinatura');
     } finally {
       setCreating(false);
     }
