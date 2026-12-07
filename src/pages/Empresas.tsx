@@ -165,27 +165,28 @@ const Empresas = () => {
   };
 
   /**
-   * Painel novo (beta) por empresa. Vale para admin e funcionários dela: o painel
-   * atual lê `configuracoes.painel_v2` e redireciona. A origem fica gravada para
-   * comparar as ondas do teste.
+   * Layout clássico (front v1) por empresa. Vale para admin e funcionários dela:
+   * os dois painéis leem `configuracoes.painel_classico` e redirecionam. Datas e
+   * origem ficam gravadas para medir qual layout é mais usado.
    */
-  const handleAlternarPainelV2 = async (empresa: EmpresaComAssinatura) => {
-    const ativar = empresa.configuracoes?.painel_v2 !== true;
+  const handleAlternarLayoutClassico = async (empresa: EmpresaComAssinatura) => {
+    const ativar = empresa.configuracoes?.painel_classico !== true;
     const pergunta = ativar
-      ? `Colocar "${empresa.nome_negocio}" no painel novo (beta)?\n\nAdmin e funcionários passam a abrir o beta. O admin consegue voltar pelo menu.`
-      : `Tirar "${empresa.nome_negocio}" do painel novo (beta)?\n\nTodos voltam ao painel atual no próximo acesso.`;
+      ? `Colocar "${empresa.nome_negocio}" no layout clássico?\n\nAdmin e funcionários passam a abrir o layout anterior. O admin consegue voltar ao painel novo pelo menu.`
+      : `Tirar "${empresa.nome_negocio}" do layout clássico?\n\nTodos passam a abrir o painel novo no próximo acesso.`;
     if (!window.confirm(pergunta)) return;
 
+    const agora = new Date().toISOString();
     const configuracoes = ativar
-      ? { painel_v2: true, painel_v2_desde: new Date().toISOString(), painel_v2_origem: 'superadmin' }
-      : { painel_v2: false };
+      ? { painel_classico: true, painel_classico_desde: agora, painel_classico_origem: 'superadmin' }
+      : { painel_classico: false, painel_classico_ate: agora };
     try {
       setAlternandoPainelId(empresa.id);
       await empresaService.updateEmpresa(empresa.id, { configuracoes });
       setEmpresas((lista) =>
         lista.map((e) => (e.id === empresa.id ? { ...e, configuracoes: { ...(e.configuracoes || {}), ...configuracoes } } : e)),
       );
-      toast.success(ativar ? 'Empresa no painel novo.' : 'Empresa de volta ao painel atual.');
+      toast.success(ativar ? 'Empresa no layout clássico.' : 'Empresa de volta ao painel novo.');
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error?.message || 'Erro ao alterar o painel da empresa');
     } finally {
@@ -682,8 +683,8 @@ const Empresas = () => {
                       <div>
                         <p className="text-sm font-semibold text-gray-900 truncate max-w-[200px]">
                           {empresa.nome_negocio}
-                          {empresa.configuracoes?.painel_v2 === true && (
-                            <span className="ml-2 align-middle text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-violet-100 text-violet-700">v2</span>
+                          {empresa.configuracoes?.painel_classico === true && (
+                            <span className="ml-2 align-middle text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-violet-100 text-violet-700">clássico</span>
                           )}
                         </p>
                         <p className="text-[10px] text-gray-400 font-mono">{empresa.id}</p>
@@ -764,9 +765,9 @@ const Empresas = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className={`h-8 w-8 p-0 ${empresa.configuracoes?.painel_v2 === true ? 'text-violet-600 bg-violet-50' : 'text-gray-400'}`}
-                        title={empresa.configuracoes?.painel_v2 === true ? 'No painel novo (beta) — clique para voltar ao atual' : 'Colocar no painel novo (beta)'}
-                        onClick={() => handleAlternarPainelV2(empresa)}
+                        className={`h-8 w-8 p-0 ${empresa.configuracoes?.painel_classico === true ? 'text-violet-600 bg-violet-50' : 'text-gray-400'}`}
+                        title={empresa.configuracoes?.painel_classico === true ? 'No layout clássico — clique para voltar ao painel novo' : 'Colocar no layout clássico'}
+                        onClick={() => handleAlternarLayoutClassico(empresa)}
                         disabled={alternandoPainelId === empresa.id}
                       >
                         <Sparkles className={`w-4 h-4 ${alternandoPainelId === empresa.id ? 'animate-pulse' : ''}`} />
@@ -863,9 +864,9 @@ const Empresas = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={`h-8 w-8 p-0 ${empresa.configuracoes?.painel_v2 === true ? 'text-violet-600 bg-violet-50' : 'text-gray-400'}`}
-                    title={empresa.configuracoes?.painel_v2 === true ? 'No painel novo (beta)' : 'Colocar no painel novo (beta)'}
-                    onClick={() => handleAlternarPainelV2(empresa)}
+                    className={`h-8 w-8 p-0 ${empresa.configuracoes?.painel_classico === true ? 'text-violet-600 bg-violet-50' : 'text-gray-400'}`}
+                    title={empresa.configuracoes?.painel_classico === true ? 'No layout clássico — clique para voltar ao painel novo' : 'Colocar no layout clássico'}
+                    onClick={() => handleAlternarLayoutClassico(empresa)}
                     disabled={alternandoPainelId === empresa.id}
                   >
                     <Sparkles className="w-4 h-4" />
