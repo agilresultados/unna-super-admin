@@ -28,6 +28,7 @@ import {
   STATUS_LABELS,
   SegmentoBadge,
   alcanceTabelaLabel,
+  colunaDoLead,
   daysSince,
   formatDate,
   formatDateTime,
@@ -603,6 +604,7 @@ const SdrPanel = () => {
                 <option value="EM_NEGOCIACAO">Em Negociação</option>
                 <option value="RECUPERADO">Recuperado</option>
                 <option value="PERDIDO">Perdido</option>
+                <option value="SEM_TELEFONE">Sem Telefone</option>
               </select>
             </div>
             <div>
@@ -711,8 +713,8 @@ const SdrPanel = () => {
                               )}
                             </td>
                             <td className="px-4 py-3">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${SDR_STATUS_COLORS[lead.sdr.status] || 'bg-gray-100'}`}>
-                                {SDR_STATUS_LABELS[lead.sdr.status] || lead.sdr.status}
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${SDR_STATUS_COLORS[colunaDoLead(lead)] || 'bg-gray-100'}`}>
+                                {SDR_STATUS_LABELS[colunaDoLead(lead)] || colunaDoLead(lead)}
                               </span>
                             </td>
                             <td className="px-4 py-3">{renderRecuperacao(lead)}</td>
@@ -765,8 +767,8 @@ const SdrPanel = () => {
                             ) : (
                               <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold uppercase">Sem Assinatura</span>
                             )}
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${SDR_STATUS_COLORS[lead.sdr.status] || 'bg-gray-100'}`}>
-                              {SDR_STATUS_LABELS[lead.sdr.status] || lead.sdr.status}
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${SDR_STATUS_COLORS[colunaDoLead(lead)] || 'bg-gray-100'}`}>
+                              {SDR_STATUS_LABELS[colunaDoLead(lead)] || colunaDoLead(lead)}
                             </span>
                           </div>
                         </div>

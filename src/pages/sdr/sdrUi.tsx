@@ -28,6 +28,7 @@ export const SDR_STATUS_COLORS: Record<string, string> = {
   EM_NEGOCIACAO: 'bg-purple-100 text-purple-700',
   RECUPERADO: 'bg-green-100 text-green-700',
   PERDIDO: 'bg-red-100 text-red-700',
+  SEM_TELEFONE: 'bg-gray-200 text-gray-700',
 };
 
 export const SDR_STATUS_LABELS: Record<string, string> = {
@@ -36,6 +37,7 @@ export const SDR_STATUS_LABELS: Record<string, string> = {
   EM_NEGOCIACAO: 'Em Negociação',
   RECUPERADO: 'Recuperado',
   PERDIDO: 'Perdido',
+  SEM_TELEFONE: 'Sem Telefone',
 };
 
 export const RECUP_STATUS_COLORS: Record<string, string> = {
@@ -69,8 +71,14 @@ export const SEGMENTO_LABELS: Record<string, string> = {
   sem_assinatura: 'Nunca assinou',
 };
 
-export const PIPELINE_COLUMNS = ['NOVO', 'CONTATADO', 'EM_NEGOCIACAO', 'RECUPERADO', 'PERDIDO'] as const;
+/** `SEM_TELEFONE` é calculada pelo backend e não pode ser gravada como status. */
+export const PIPELINE_COLUMNS = ['NOVO', 'CONTATADO', 'EM_NEGOCIACAO', 'RECUPERADO', 'PERDIDO', 'SEM_TELEFONE'] as const;
 export type PipelineStatus = (typeof PIPELINE_COLUMNS)[number];
+
+/** Etapas que o backend troca por `SEM_TELEFONE` quando não há número no cadastro. */
+export const ETAPAS_COM_CONTATO: readonly PipelineStatus[] = ['NOVO', 'CONTATADO', 'EM_NEGOCIACAO'];
+
+export const colunaDoLead = (lead: SdrLead) => lead.sdr.coluna || lead.sdr.status;
 
 export type FunilFiltro = 'entregues' | 'lidos' | 'responderam' | 'negociacao' | 'convertidos';
 

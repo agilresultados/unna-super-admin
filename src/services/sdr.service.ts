@@ -26,6 +26,7 @@ export interface SdrFunilStats {
     EM_NEGOCIACAO: number;
     RECUPERADO: number;
     PERDIDO: number;
+    SEM_TELEFONE?: number;
   };
 }
 
@@ -79,6 +80,8 @@ export interface SdrLeadAdmin {
 
 export interface SdrLeadTracking {
   status: string;
+  /** Coluna do painel: igual ao status, salvo `SEM_TELEFONE`, que o backend deriva do cadastro. */
+  coluna?: string;
   ultimo_contato: string | null;
   resultado: string | null;
   proximo_contato: string | null;
