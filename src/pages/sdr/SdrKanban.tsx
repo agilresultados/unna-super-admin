@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DndContext,
   DragEndEvent,
@@ -18,6 +18,7 @@ import Button from '@/components/ui/Button';
 import { sdrService, SdrLead } from '@/services/sdr.service';
 import {
   AlcanceIcon,
+  ETAPAS_COM_CONTATO,
   LeadActions,
   LeadActionsProps,
   PIPELINE_COLUMNS,
@@ -27,6 +28,8 @@ import {
   SegmentoBadge,
   formatDate,
 } from './sdrUi';
+
+const LEADS_POR_PAGINA = 15;
 
 interface ColumnState {
   leads: SdrLead[];
@@ -211,15 +214,29 @@ const SdrKanban: React.FC<SdrKanbanProps> = ({
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
   );
 
+  // Páginas já abertas em cada coluna. Fica em ref para a atualização saber a
+  // profundidade atual sem recriar `fetchColumn` a cada carga.
+  const paginasAbertas = useRef<Partial<Record<PipelineStatus, number>>>({});
+  // Último pedido de cada coluna: resposta atrasada de um pedido anterior é descartada.
+  const ultimoPedido = useRef<Partial<Record<PipelineStatus, number>>>({});
+
+  /**
+   * `append` acrescenta a página pedida; sem ele, recarrega a coluna da primeira
+   * até `page`, para que atualizar não feche o que o SDR já abriu.
+   */
   const fetchColumn = useCallback(async (status: PipelineStatus, page: number, append: boolean) => {
+    const pedido = (ultimoPedido.current[status] ?? 0) + 1;
+    const paginasAntes = paginasAbertas.current[status] ?? 1;
+    ultimoPedido.current[status] = pedido;
+    paginasAbertas.current[status] = page;
     setColumns((prev) => ({
       ...prev,
       [status]: { ...prev[status], loading: true },
     }));
     try {
       const res = await sdrService.getLeads({
-        page,
-        limit: 15,
+        page: append ? page : 1,
+        limit: append ? LEADS_POR_PAGINA : page * LEADS_POR_PAGINA,
         search: search || undefined,
         sdrStatus: status,
         segmento,
@@ -227,26 +244,39 @@ const SdrKanban: React.FC<SdrKanbanProps> = ({
         dataFim,
         alcance,
       });
+      if (ultimoPedido.current[status] !== pedido) return;
       setColumns((prev) => ({
         ...prev,
         [status]: {
           leads: append ? [...prev[status].leads, ...res.data.filter((l) => !prev[status].leads.some((x) => x.id === l.id))] : res.data,
           page,
-          totalPages: res.pagination.totalPages,
+          totalPages: Math.ceil(res.pagination.total / LEADS_POR_PAGINA),
           total: res.pagination.total,
           loading: false,
         },
       }));
     } catch {
+      if (ultimoPedido.current[status] !== pedido) return;
+      paginasAbertas.current[status] = paginasAntes;
       setColumns((prev) => ({ ...prev, [status]: { ...prev[status], loading: false } }));
     }
   }, [alcance, dataFim, dataInicio, search, segmento]);
 
+  const atualizarColuna = useCallback(
+    (status: PipelineStatus) => fetchColumn(status, paginasAbertas.current[status] ?? 1, false),
+    [fetchColumn],
+  );
+
+  // `fetchColumn` só muda com os filtros: aí a lista recomeça. Já `refreshEpoch`
+  // (mensagem enviada, contato registrado) mantém as páginas abertas.
+  const fetchDosFiltros = useRef<typeof fetchColumn | null>(null);
   useEffect(() => {
+    const filtrosMudaram = fetchDosFiltros.current !== fetchColumn;
+    fetchDosFiltros.current = fetchColumn;
     for (const col of PIPELINE_COLUMNS) {
-      void fetchColumn(col, 1, false);
+      void (filtrosMudaram ? fetchColumn(col, 1, false) : atualizarColuna(col));
     }
-  }, [fetchColumn, refreshEpoch]);
+  }, [atualizarColuna, fetchColumn, refreshEpoch]);
 
   const handleLoadMore = (status: PipelineStatus) => {
     const next = columns[status].page + 1;
@@ -272,19 +302,28 @@ const SdrKanban: React.FC<SdrKanbanProps> = ({
     const lead = columns[from].leads.find((l) => l.id === leadId);
     if (!lead) return;
 
+    if (overColumn === 'SEM_TELEFONE') {
+      toast.info('Sem Telefone é automática: só recebe quem não tem número no cadastro.');
+      return;
+    }
+    if (!lead.telefone && ETAPAS_COM_CONTATO.includes(overColumn)) {
+      toast.info('Cadastre o telefone da empresa para mover este lead.');
+      return;
+    }
+
     setColumns((prev) => ({
       ...prev,
       [from]: { ...prev[from], leads: prev[from].leads.filter((l) => l.id !== leadId), total: Math.max(0, prev[from].total - 1) },
-      [overColumn]: { ...prev[overColumn], leads: [{ ...lead, sdr: { ...lead.sdr, status: overColumn } }, ...prev[overColumn].leads], total: prev[overColumn].total + 1 },
+      [overColumn]: { ...prev[overColumn], leads: [{ ...lead, sdr: { ...lead.sdr, status: overColumn, coluna: overColumn } }, ...prev[overColumn].leads], total: prev[overColumn].total + 1 },
     }));
 
     try {
       await sdrService.updateLeadStatus(leadId, { status: overColumn });
-      await Promise.all([fetchColumn(from, 1, false), fetchColumn(overColumn, 1, false)]);
+      await Promise.all([atualizarColuna(from), atualizarColuna(overColumn)]);
       onMoved();
     } catch {
       toast.error('Não foi possível mover o lead');
-      await Promise.all([fetchColumn(from, 1, false), fetchColumn(overColumn, 1, false)]);
+      await Promise.all([atualizarColuna(from), atualizarColuna(overColumn)]);
     }
   };
 
