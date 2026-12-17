@@ -98,6 +98,7 @@ const Usuarios = () => {
   const [showPurgeModal, setShowPurgeModal] = useState(false);
   const [purgingUsuario, setPurgingUsuario] = useState<Usuario | null>(null);
   const [purgeConfirmation, setPurgeConfirmation] = useState('');
+  const [purgeError, setPurgeError] = useState<string | null>(null);
   const [purging, setPurging] = useState(false);
 
 
@@ -220,6 +221,7 @@ const Usuarios = () => {
   const handleOpenPurgeModal = (usuario: Usuario) => {
     setPurgingUsuario(usuario);
     setPurgeConfirmation('');
+    setPurgeError(null);
     setShowPurgeModal(true);
   };
 
@@ -227,13 +229,13 @@ const Usuarios = () => {
     if (!purgingUsuario) return;
 
     if (purgeConfirmation !== purgingUsuario.email) {
-      setError('Confirmação inválida. Digite o e-mail corretamente.');
+      setPurgeError('Confirmação inválida. Digite o e-mail corretamente.');
       return;
     }
 
     try {
       setPurging(true);
-      setError(null);
+      setPurgeError(null);
 
       await usuarioService.purgeUsuario(purgingUsuario.id);
 
@@ -244,7 +246,7 @@ const Usuarios = () => {
       setPurgeConfirmation('');
     } catch (error: any) {
       console.error('Erro ao remover dados do usuário:', error);
-      setError(error.response?.data?.message || 'Erro ao remover dados do usuário. Verifique as permissões.');
+      setPurgeError(error.response?.data?.message || 'Erro ao remover dados do usuário. Verifique as permissões.');
     } finally {
       setPurging(false);
     }
@@ -647,7 +649,7 @@ const Usuarios = () => {
               </div>
 
               <p className="text-sm text-gray-600 mb-4">
-                Remover <strong>{purgingUsuario.nome}</strong> apagará permanentemente toda a empresa vinculada, usuários, agendamentos e histórico financeiro.
+                Remover <strong>{purgingUsuario.nome}</strong> apagará permanentemente toda a empresa vinculada, usuários, agendamentos e histórico financeiro. A cobrança é cancelada antes no Asaas ou na Woovi.
               </p>
 
               <div className="mb-6">
@@ -661,6 +663,12 @@ const Usuarios = () => {
                   className="border-red-200 focus:ring-red-500"
                 />
               </div>
+
+              {purgeError && (
+                <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 break-words">
+                  {purgeError}
+                </p>
+              )}
 
               <div className="flex gap-3 mt-8">
                 <Button
