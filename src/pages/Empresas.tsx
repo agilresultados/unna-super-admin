@@ -84,6 +84,7 @@ const Empresas = () => {
   const [alternandoPainelId, setAlternandoPainelId] = useState<string | null>(null);
 
   const [purgeConfirmation, setPurgeConfirmation] = useState('');
+  const [purgeError, setPurgeError] = useState<string | null>(null);
   const [purging, setPurging] = useState(false);
   const [showPurgeModal, setShowPurgeModal] = useState(false);
   const [purgingEmpresa, setPurgingEmpresa] = useState<Empresa | null>(null);
@@ -331,6 +332,7 @@ const Empresas = () => {
   const handleOpenPurgeModal = (empresa: EmpresaComAssinatura) => {
     setPurgingEmpresa(empresa);
     setPurgeConfirmation('');
+    setPurgeError(null);
     setShowPurgeModal(true);
   };
 
@@ -339,7 +341,7 @@ const Empresas = () => {
 
     try {
       setPurging(true);
-      setError(null);
+      setPurgeError(null);
 
       // Chamar novo endpoint de purge por empresa
       await empresaService.purgeEmpresa(purgingEmpresa.id);
@@ -350,7 +352,7 @@ const Empresas = () => {
       setPurgeConfirmation('');
     } catch (error: any) {
       console.error('Erro ao remover empresa:', error);
-      setError(error.response?.data?.message || 'Erro ao remover empresa. Verifique as permissões.');
+      setPurgeError(error.response?.data?.message || 'Erro ao remover empresa. Verifique as permissões.');
     } finally {
       setPurging(false);
     }
@@ -972,7 +974,7 @@ const Empresas = () => {
               </div>
 
               <p className="text-sm text-gray-600 mb-4">
-                Remover <strong>{purgingEmpresa.nome_negocio}</strong> apagará permanentemente todos os usuários, agendamentos e histórico financeiro desta empresa.
+                Remover <strong>{purgingEmpresa.nome_negocio}</strong> apagará permanentemente todos os usuários, agendamentos e histórico financeiro desta empresa. A cobrança é cancelada antes no Asaas ou na Woovi.
               </p>
 
               <div className="mb-6">
@@ -986,6 +988,12 @@ const Empresas = () => {
                   className="border-red-200 focus:ring-red-500"
                 />
               </div>
+
+              {purgeError && (
+                <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 break-words">
+                  {purgeError}
+                </p>
+              )}
 
               <div className="flex gap-3 mt-8">
                 <Button
