@@ -6,6 +6,7 @@ import {
   BadgeCheck,
   CalendarRange,
   CircleDollarSign,
+  Copy,
   Share2 as Facebook,
   Megaphone,
   RefreshCw,
@@ -22,6 +23,10 @@ import {
   type RelatorioAtribuicao,
 } from '@/services/empresa.service';
 import PeriodosDivulgacao from '@/components/superadmin/PeriodosDivulgacao';
+import type { SdrLead } from '@/services/sdr.service';
+import { LeadActions } from '@/pages/sdr/sdrUi';
+import { useSdrLeadActions } from '@/pages/sdr/useSdrLeadActions';
+import { toast } from 'sonner';
 
 /** Data de N dias atrás no formato YYYY-MM-DD (input date). */
 const diasAtras = (dias: number) => {
@@ -94,6 +99,45 @@ const origemDoCadastro = (c: CadastroAtribuido) => {
     return { label: c.utm_source, className: 'bg-amber-100 text-amber-700' };
   }
   return { label: 'Sem atribuição', className: 'bg-gray-100 text-gray-500' };
+};
+
+/**
+ * O cadastro no formato de lead do painel SDR, para reaproveitar os atalhos
+ * (WhatsApp, abordagem, contato, histórico, +7 dias, suspender). Os campos
+ * que a Atribuição não carrega (pipeline, régua) vão vazios: os atalhos não
+ * dependem deles.
+ */
+const cadastroComoLead = (c: CadastroAtribuido): SdrLead => ({
+  id: c.id,
+  nome_negocio: c.nome_negocio,
+  email: c.email ?? null,
+  telefone: c.telefone ?? null,
+  registered_at: c.createdAt,
+  status: c.status ?? 'active',
+  assinatura: c.assinatura_status
+    ? {
+        status: c.assinatura_status,
+        plano: c.assinatura_plano || 'N/A',
+        plano_tipo: 'N/A',
+        data_inicio: c.createdAt,
+        data_fim: c.assinatura_data_fim ?? null,
+        valor_pago: null,
+      }
+    : null,
+  admin: c.admin ? { ...c.admin, ultimo_login: null } : null,
+  sdr: { status: 'NOVO', ultimo_contato: null, resultado: null, proximo_contato: null, notas: null },
+  recuperacao: null,
+  suspenso_em: null,
+  trial_estendido_em: null,
+});
+
+const copiar = async (texto: string, rotulo: string) => {
+  try {
+    await navigator.clipboard.writeText(texto);
+    toast.success(`${rotulo} copiado`);
+  } catch {
+    toast.error('Não foi possível copiar');
+  }
 };
 
 const STATUS_ASSINATURA: Record<string, { label: string; className: string }> = {
@@ -187,7 +231,10 @@ const aplicarFiltros = (cadastros: CadastroAtribuido[], f: Filtros) => {
   const busca = f.busca.trim().toLowerCase();
   return cadastros.filter(
     (c) =>
-      (!busca || c.nome_negocio.toLowerCase().includes(busca)) &&
+      (!busca ||
+        c.nome_negocio.toLowerCase().includes(busca) ||
+        (c.email ?? '').toLowerCase().includes(busca) ||
+        c.id.toLowerCase().includes(busca)) &&
       (f.origem === TODOS || casaOrigem(c, f.origem)) &&
       (f.pagamento === TODOS || (f.pagamento === 'pagou') === !!c.pagou) &&
       casaCampo(c.utm_source, f.fonte) &&
@@ -427,6 +474,11 @@ const Atribuicao = () => {
     carregar();
   }, [carregar]);
 
+  // Atalhos do SDR na lista de cadastros; ação que muda o lead recarrega o período.
+  const { actions: acoesLead, modals: modaisLead } = useSdrLeadActions(() => {
+    void carregar();
+  });
+
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
   const setFiltro = <K extends keyof Filtros>(chave: K, valor: Filtros[K]) =>
     setFiltros((atual) => ({ ...atual, [chave]: valor }));
@@ -547,7 +599,7 @@ const Atribuicao = () => {
                   type="search"
                   value={filtros.busca}
                   onChange={(e) => setFiltro('busca', e.target.value)}
-                  placeholder="Nome do negócio"
+                  placeholder="Nome, e-mail ou ID"
                   className={`${classeCampo} ${filtros.busca.trim() ? 'border-blue-400 bg-blue-50' : ''}`}
                 />
               </div>
@@ -775,6 +827,9 @@ const Atribuicao = () => {
                   <thead>
                     <tr className="bg-gray-50 border-b text-[11px] uppercase tracking-wider text-gray-500 font-bold">
                       <th className="px-4 py-3">Empresa</th>
+                      <th className="px-4 py-3">Ações</th>
+                      <th className="px-4 py-3">E-mail</th>
+                      <th className="px-4 py-3">Empresa ID</th>
                       <th className="px-4 py-3">Criada em</th>
                       <th className="px-4 py-3">Origem</th>
                       <th className="px-4 py-3">Campanha</th>
@@ -786,7 +841,7 @@ const Atribuicao = () => {
                   <tbody className="divide-y divide-gray-100 text-sm">
                     {cadastros.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-6 text-center text-gray-400">
+                        <td colSpan={10} className="px-4 py-6 text-center text-gray-400">
                           {filtrosAtivos > 0
                             ? 'Nenhum cadastro com esses filtros.'
                             : 'Nenhum cadastro no período.'}
@@ -800,7 +855,48 @@ const Atribuicao = () => {
                         : null;
                       return (
                         <tr key={c.id} className="hover:bg-blue-50/30 transition-colors">
-                          <td className="px-4 py-2.5 font-medium">{c.nome_negocio}</td>
+                          <td className="px-4 py-2.5">
+                            <div className="font-medium">{c.nome_negocio}</div>
+                            <div className="text-xs text-gray-400">
+                              {c.telefone || c.admin?.telefone || 'sem telefone'}
+                            </div>
+                          </td>
+                          <td className="px-2 py-2.5">
+                            {/* 7 atalhos de 24px: sem largura mínima eles quebram em coluna. */}
+                            <div className="min-w-[184px]">
+                              <LeadActions lead={cadastroComoLead(c)} variant="compact" {...acoesLead} />
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 text-gray-600">
+                            {c.email ? (
+                              <span className="inline-flex items-center gap-1">
+                                {c.email}
+                                <button
+                                  type="button"
+                                  onClick={() => void copiar(c.email!, 'E-mail')}
+                                  className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+                                  title="Copiar e-mail"
+                                >
+                                  <Copy size={12} />
+                                </button>
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className="inline-flex items-center gap-1 font-mono text-xs text-gray-500 whitespace-nowrap">
+                              {c.id}
+                              <button
+                                type="button"
+                                onClick={() => void copiar(c.id, 'ID')}
+                                className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+                                title="Copiar ID da empresa"
+                              >
+                                <Copy size={12} />
+                              </button>
+                            </span>
+                          </td>
                           <td className="px-4 py-2.5 text-gray-500">
                             {formatarData(c.createdAt)}
                           </td>
@@ -851,6 +947,8 @@ const Atribuicao = () => {
           <PeriodosDivulgacao periodos={data?.periodos ?? []} onAlterado={carregar} />
         </>
       )}
+
+      {modaisLead}
     </div>
   );
 };

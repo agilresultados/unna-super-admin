@@ -144,6 +144,14 @@ export interface CadastroAtribuido {
   utm_campaign?: string | null;
   utm_content?: string | null;
   assinatura_status?: 'ACTIVE' | 'TRIAL' | 'PENDING' | 'CANCELLED' | 'EXPIRED' | null;
+  assinatura_plano?: string | null;
+  assinatura_data_fim?: string | null;
+  /** Contato no critério do painel SDR: da empresa, senão do admin mais antigo. */
+  email?: string | null;
+  telefone?: string | null;
+  /** Status da empresa (`suspended` quando a conta foi suspensa). */
+  status?: string;
+  admin?: { nome: string; email: string | null; telefone: string | null } | null;
   /** Marca gravada para o histórico: plataformas ("google,meta") ou "nenhum". */
   atribuicao_periodo?: string | null;
   /** Origem pela ordem de prioridade do backend (marketing/atribuicao-periodo.ts). */
