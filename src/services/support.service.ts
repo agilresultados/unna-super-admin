@@ -3,6 +3,37 @@ import { getAccessToken } from '@/api/tokenStorage'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3090').replace(/\/api\/?$/, '')
 
+export interface ModeloOficial {
+    nome: string
+    idioma: string
+    categoria: string
+    status: string
+    motivoRejeicao: string | null
+    cabecalho: string | null
+    corpo: string
+    rodape: string | null
+    botoes: string[]
+    variaveis: string[]
+    /** Por que não dá para enviar por esta tela; null = pode. */
+    bloqueio: string | null
+}
+
+export interface DestinatarioAviso {
+    id: string | null
+    nome: string | null
+    telefone: string | null
+    empresaId: string
+    nomeEmpresa: string
+    assinaturaStatus: string | null
+    assinaturaFim: string | null
+}
+
+interface EscolhaDeModelo {
+    templateName: string
+    templateLang: string
+    valores: Record<string, string>
+}
+
 class SupportService {
     private getHeaders(isFormData = false): HeadersInit {
         const token = getAccessToken()
@@ -206,6 +237,38 @@ class SupportService {
         });
     }
 
+    // ─── Avisos pelo número oficial (modelo aprovado pela Meta) ───
+    getDestinatariosAviso(toleranciaDias: number) {
+        return this.request<DestinatarioAviso[]>(`super-admin/avisos-oficial/destinatarios?toleranciaDias=${toleranciaDias}`)
+    }
+
+    getModelosOficiais() {
+        return this.request<ModeloOficial[]>('super-admin/avisos-oficial/templates')
+    }
+
+    criarModeloOficial(data: { nome: string; categoria: string; corpo: string; rodape?: string; exemplos: string[] }) {
+        return this.request<{ status: string; categoria: string }>('super-admin/avisos-oficial/templates', {
+            method: 'POST',
+            body: JSON.stringify(data),
+        })
+    }
+
+    testarAvisoOficial(data: EscolhaDeModelo & { telefone: string }) {
+        return this.request<{ telefone: string }>('super-admin/avisos-oficial/teste', {
+            method: 'POST',
+            body: JSON.stringify(data),
+        })
+    }
+
+    enviarAvisoOficial(
+        data: EscolhaDeModelo & { recipients: { id?: string; phone: string; nome?: string; nomeEmpresa?: string }[] },
+    ) {
+        return this.request<{ notificacaoId: string; total: number; repetidos: number; invalidos: string[] }>(
+            'super-admin/avisos-oficial',
+            { method: 'POST', body: JSON.stringify(data) },
+        )
+    }
+
     getBroadcastStatus(id: string) {
         return this.request<{
             success: boolean;
@@ -225,8 +288,12 @@ class SupportService {
                     status: string;
                     erro: string | null;
                     enviadoEm: string | null;
+                    entregueEm?: string | null;
+                    lidoEm?: string | null;
+                    falhaEntrega?: string | null;
                 }[];
             };
+            entrega?: { entregues: number; lidos: number; naoEntregues: number; respondidos: number };
         }>(`support/broadcast/${id}/status`);
     }
 
